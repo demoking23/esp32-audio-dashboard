@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 Real-Time Audio Dashboard</title>
+    
+    <!-- Premium Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- CSS Stylesheet -->
+    <link rel="stylesheet" href="/static/style.css?v=2.0">
+</head>
+<body>
+    <!-- Background Elements -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+    
+    <div class="dashboard-wrapper">
+        <!-- HEADER -->
+        <header class="dashboard-header glass">
+            <div class="header-brand">
+                <div class="brand-icon-wrapper">
+                    <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                        <path d="M19 10v1a7 7 0 0 1-14 0v-1"/>
+                        <line x1="12" x2="12" y1="19" y2="22"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <h1>AETHER-WAVE</h1>
+                    <p>ESP32 INMP441 + IR AUDIO DASHBOARD</p>
+                </div>
+            </div>
+            
+            <div class="header-status-panel">
+                <!-- Simulation / Offline warning -->
+                <div id="sim-badge" class="badge badge-warning hide">
+                    <span class="badge-dot pulse-warning"></span>
+                    SIMULATION FALLBACK
+                </div>
+                
+                <!-- ESP32 Connection Status -->
+                <div id="connection-badge" class="badge badge-error">
+                    <span id="connection-dot" class="badge-dot pulse-error"></span>
+                    <span id="connection-text">ESP32 OFFLINE</span>
+                </div>
+                
+                <!-- Server host info -->
+                <div class="host-info glass">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="info-icon">
+                        <rect x="2" y="2" width="20" height="8" rx="2" ry="2"/>
+                        <rect x="2" y="14" width="20" height="8" rx="2" ry="2"/>
+                        <line x1="6" x2="6.01" y1="6" y2="6"/>
+                        <line x1="6" x2="6.01" y1="18" y2="18"/>
+                    </svg>
+                    <span id="host-ip">Fetching IP...</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- SPEECH TO TEXT WORKSPACE -->
+        <section class="dashboard-card glass transcription-workspace" aria-labelledby="transcription-title">
+            <div class="transcription-heading">
+                <div>
+                    <div class="eyebrow">LOCAL SPEECH PROCESSING</div>
+                    <div class="transcription-title-row">
+                        <span class="card-icon cyan-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                                <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8"/>
+                            </svg>
+                        </span>
+                        <div>
+                            <h2 id="transcription-title">Audio to text</h2>
+                            <p class="transcription-subtitle">Transcribe saved clips or capture speech live, privately on this machine.</p>
+                        </div>
+                    </div>
+                </div>
+                <div id="transcription-engine-status" class="engine-status" role="status">
+                    <span class="engine-status-dot"></span>
+                    <span id="transcription-engine-text">Checking local model…</span>
+                </div>
+            </div>
+
+            <div class="transcription-toolbar">
+                <div class="transcription-tabs" role="tablist" aria-label="Transcription mode">
+                    <button class="transcription-tab active" id="tab-file" role="tab" aria-selected="true" aria-controls="file-mode" data-transcription-mode="file">Audio file</button>
+                    <button class="transcription-tab" id="tab-live" role="tab" aria-selected="false" aria-controls="live-mode" data-transcription-mode="live">Live microphone</button>
+                </div>
+                <label class="language-picker" for="transcription-language">
+                    <span>Language</span>
+                    <select id="transcription-language">
+                        <option value="">Auto detect</option>
+                        <option value="en">English</option>
+                        <option value="hi">Hindi</option>
+                        <option value="es">Spanish</option>
+                        <option value="fr">French</option>
+                        <option value="de">German</option>
+                        <option value="ja">Japanese</option>
+                        <option value="zh">Chinese</option>
+                    </select>
+                </label>
+            </div>
+
+            <div id="file-mode" class="transcription-mode" role="tabpanel" aria-labelledby="tab-file">
+                <div class="transcription-layout">
+                    <div class="audio-source-pane">
+                        <div class="pane-kicker"><span>01</span> AUDIO SOURCE</div>
+                        <input id="audio-file-input" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.aac,.webm" hidden>
+                        <div id="audio-dropzone" class="audio-dropzone" tabindex="0" role="button" aria-label="Choose or drop an audio file">
+                            <div class="upload-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                    <path d="M12 16V4m0 0L7 9m5-5 5 5"/>
+                                    <path d="M20 16.5v2A1.5 1.5 0 0 1 18.5 20h-13A1.5 1.5 0 0 1 4 18.5v-2"/>
+                                </svg>
+                            </div>
+                            <strong>Drop an audio file here</strong>
+                            <span>or choose a file from this device</span>
+                            <button type="button" id="choose-audio-button" class="btn btn-primary-soft">Choose audio</button>
+                            <small>WAV, MP3, M4A, OGG, FLAC · up to 80 MB</small>
+                        </div>
+                        <div id="audio-source-details" class="audio-source-details hide">
+                            <div class="selected-file-row">
+                                <div class="selected-file-icon">WAV</div>
+                                <div class="selected-file-copy">
+                                    <strong id="selected-audio-name">No file selected</strong>
+                                    <span id="selected-audio-meta">Ready to preview</span>
+                                </div>
+                                <button type="button" id="remove-audio-button" class="icon-action" aria-label="Remove audio file" title="Remove audio file">×</button>
+                            </div>
+                            <audio id="transcription-audio-player" controls preload="metadata"></audio>
+                        </div>
+                        <div class="file-action-row">
+                            <button type="button" id="transcribe-file-button" class="btn btn-transcribe" disabled>
+                                <span class="button-sparkle" aria-hidden="true">✦</span> Transcribe audio
+                            </button>
+                            <span id="file-transcription-status" class="inline-status" role="status">Select a file or an archive clip</span>
+                        </div>
+                    </div>
+
+                    <div class="transcript-pane">
+                        <div class="transcript-pane-heading">
+                            <div>
+                                <div class="pane-kicker"><span>02</span> TRANSCRIPT</div>
+                                <div class="transcript-pane-title">Recognized speech</div>
+                            </div>
+                            <div class="transcript-actions">
+                                <button type="button" id="copy-file-transcript" class="text-action" disabled>Copy</button>
+                                <button type="button" id="download-file-transcript" class="text-action" disabled>Save .txt</button>
+                            </div>
+                        </div>
+                        <div id="file-transcript-output" class="transcript-lines" aria-live="polite" aria-relevant="additions text">
+                            <div class="transcript-empty-state">
+                                <span class="transcript-empty-mark">Aa</span>
+                                <p>Your transcript will appear here.</p>
+                                <small>Choose a file or transcribe a clip from the archive.</small>
+                            </div>
+                        </div>
+                        <div class="transcript-footer">
+                            <span id="file-transcript-meta">No transcript yet</span>
+                            <span>Runs locally with faster-whisper</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="live-mode" class="transcription-mode hide" role="tabpanel" aria-labelledby="tab-live">
+                <div class="live-transcription-layout">
+                    <div class="live-capture-pane">
+                        <div class="pane-kicker"><span>LIVE</span> AUDIO INPUT</div>
+                        <div class="live-source-switch" role="group" aria-label="Live audio source">
+                            <button type="button" id="live-source-browser" class="live-source-button active">Browser microphone</button>
+                            <button type="button" id="live-source-esp32" class="live-source-button">ESP32 stream</button>
+                        </div>
+                        <div class="live-capture-visual">
+                            <div id="live-mic-orb" class="live-mic-orb">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                                    <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <strong id="live-capture-title">Ready when you are</strong>
+                                <p id="live-capture-description">Allow microphone access to start a live session.</p>
+                            </div>
+                        </div>
+                        <div class="live-controls-row">
+                            <button type="button" id="start-live-button" class="btn btn-live-start">
+                                <span class="record-dot"></span> Start live capture
+                            </button>
+                            <button type="button" id="stop-live-button" class="btn btn-live-stop" disabled>Stop</button>
+                            <span id="live-session-clock" class="live-session-clock">00:00</span>
+                        </div>
+                        <p class="live-processing-note">Browser audio uses microphone permission. ESP32 audio is read from the live dashboard stream. Both are transcribed in short chunks on this computer.</p>
+                    </div>
+                    <div class="transcript-pane live-transcript-pane">
+                        <div class="transcript-pane-heading">
+                            <div>
+                                <div class="pane-kicker"><span>01</span> LIVE TRANSCRIPT</div>
+                                <div class="transcript-pane-title">Speech as it happens</div>
+                            </div>
+                            <div class="transcript-actions">
+                                <button type="button" id="copy-live-transcript" class="text-action" disabled>Copy</button>
+                                <button type="button" id="clear-live-transcript" class="text-action">Clear</button>
+                            </div>
+                        </div>
+                        <div id="live-transcript-output" class="transcript-lines live-transcript-lines" aria-live="polite" aria-relevant="additions text">
+                            <div class="transcript-empty-state">
+                                <span class="transcript-empty-mark">…</span>
+                                <p>Live transcript is standing by.</p>
+                                <small>Start capture to see recognized speech here.</small>
+                            </div>
+                        </div>
+                        <div class="transcript-footer">
+                            <span id="live-transcript-meta">0 chunks processed</span>
+                            <span>Chunked capture · CPU inference</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- MAIN LAYOUT GRID -->
+        <main class="dashboard-grid">
+            
+            <!-- LEFT COLUMN: WAVEFORM & CONTROLS -->
+            <section class="grid-col-left">
+                <!-- LIVE WAVEFORM CARD -->
+                <div class="dashboard-card glass visualizer-card">
+                    <div class="card-header">
+                        <div class="card-title-group">
+                            <span class="card-icon cyan-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M3 10v4M6 6v12M9 3v18M12 9v6M15 5v14M18 8v8M21 11v2"/>
+                                </svg>
+                            </span>
+                            <h2>Live Audio Stream</h2>
+                        </div>
+                        <div class="audio-meta">
+                            <button id="btn-live-mute" class="btn-live-mute" title="Mute/Unmute Real-Time PC Speaker Output">
+                                <svg id="live-mute-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                                </svg>
+                                <span id="live-mute-text">Speaker: ON</span>
+                            </button>
+                            <span class="meta-pill">16.0 kHz</span>
+                            <span class="meta-pill">16-bit PCM</span>
+                            <span class="meta-pill">Mono</span>
+                        </div>
+                    </div>
+                    
+                    <div class="canvas-container">
+                        <canvas id="waveform-canvas"></canvas>
+                        <div id="no-audio-watermark" class="canvas-overlay">
+                            <p>WAITING FOR ESP32 STREAM...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CONTROLS & SETTINGS CARD -->
+                <div class="dashboard-card glass settings-card">
+                    <div class="card-header">
+                        <div class="card-title-group">
+                            <span class="card-icon purple-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="3"/>
+                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                                </svg>
+                            </span>
+                            <h2>Dashboard Parameters</h2>
+                        </div>
+                    </div>
+
+                    <div class="settings-content">
+                        <!-- Volume/Gain Slider -->
+                        <div class="control-group">
+                            <div class="control-header">
+                                <span class="control-label">Microphone Gain Boost</span>
+                                <span id="gain-multiplier" class="control-value">1.0x</span>
+                            </div>
+                            
+                            <div class="gain-slider-container">
+                                <input type="range" id="gain-range" min="0" max="3" step="1" value="1">
+                                <div class="slider-labels">
+                                    <span>0.5x</span>
+                                    <span>1.0x</span>
+                                    <span>2.0x</span>
+                                    <span>4.0x</span>
+                                </div>
+                            </div>
+                            <p class="control-description">Applied in real-time on Python audio buffers prior to playback.</p>
+                        </div>
+                        
+                        <!-- Manual IR Override (Testing Tool) -->
+                        <div class="control-group">
+                            <span class="control-label">Hardware Simulation / Override Tool</span>
+                            <div class="override-buttons">
+                                <button id="btn-override-none" class="btn btn-outline active">Auto (ESP32)</button>
+                                <button id="btn-override-high" class="btn btn-outline-success">Trigger High (IR=1)</button>
+                                <button id="btn-override-low" class="btn btn-outline-danger">Trigger Low (IR=0)</button>
+                            </div>
+                            <p class="control-description">Override raw IR pin status to simulate recording logic directly from browser.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- RIGHT COLUMN: IR STATUS & WAV FILES -->
+            <section class="grid-col-right">
+                <!-- IR SENSOR STATUS CARD -->
+                <div class="dashboard-card glass ir-card">
+                    <div class="card-header">
+                        <div class="card-title-group">
+                            <span class="card-icon orange-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M2 22h20M12 2v16M12 18H7M12 18h5M5 6a7 7 0 0 1 14 0"/>
+                                </svg>
+                            </span>
+                            <h2>IR Obstacle Sensor (GPIO4)</h2>
+                        </div>
+                    </div>
+
+                    <div class="ir-status-wrapper">
+                        <!-- Neon status ring and radar pulses -->
+                        <div id="ir-pulse-container" class="ir-indicator no-object">
+                            <div class="radar-pulse rp-1"></div>
+                            <div class="radar-pulse rp-2"></div>
+                            <div class="radar-pulse rp-3"></div>
+                            
+                            <div class="status-center-core">
+                                <span id="ir-label" class="status-label">NO OBJECT</span>
+                                <span id="ir-binary" class="status-binary">STATE: 0</span>
+                            </div>
+                        </div>
+
+                        <div class="ir-meta">
+                            <div class="meta-row">
+                                <span class="meta-label">Recording State:</span>
+                                <span id="rec-status-badge" class="rec-badge-inactive">IDLE</span>
+                            </div>
+                            <div class="meta-row">
+                                <span class="meta-label">Automated Trigger:</span>
+                                <span class="meta-info">IR=1 Starts WAV / IR=0 Stops WAV</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TOP RECORDINGS LIST -->
+                <div class="dashboard-card glass recordings-card">
+                    <div class="card-header">
+                        <div class="card-title-group">
+                            <span class="card-icon red-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/>
+                                    <path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/>
+                                </svg>
+                            </span>
+                            <h2>Triggered Wave Archives</h2>
+                        </div>
+                        <span class="rec-count">Latest 6 Records</span>
+                    </div>
+
+                    <!-- Audio lists -->
+                    <div class="recordings-grid" id="recordings-container">
+                        <!-- Generated dynamically by main.js -->
+                        <div class="empty-recordings-state">
+                            <div class="loader-wave">
+                                <span></span><span></span><span></span>
+                            </div>
+                            <p>Gathering files...</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+        </main>
+        
+        <!-- FOOTER -->
+        <footer class="dashboard-footer text-center">
+            <p>&copy; 2026 Aether-Wave Real-Time Telemetry System. Engineered for ESP32 + INMP441 Microphone.</p>
+        </footer>
+    </div>
+
+    <!-- Hidden Native Audio Elements for Browser Playbacks -->
+    <audio id="dashboard-audio-player" style="display:none;"></audio>
+
+    <!-- JS Scripts -->
+    <script src="/static/main.js?v=2.0"></script>
+    <script src="/static/transcription.js?v=1.0"></script>
+</body>
+</html>
